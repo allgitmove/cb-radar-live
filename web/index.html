@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>可转债每日雷达 · 投研终端</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- TOP NAVIGATION -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 id="siteTitle">可转债每日雷达</h1>
+            <span class="pulse-pill" id="marketPulse">加载中...</span>
+          </div>
+          <p class="brand-sub" id="metaSubtitle">全市场活跃转债 · 资金流 · 强赎与下修计数 · 精准实际流通 · 公告排雷</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-tab="bonds" id="tabBondsBtn">
+          选债终端
+        </button>
+        <button class="nav-tab" data-tab="announcements" id="tabAnnBtn">
+          新发公告
+          <span class="nav-badge" id="annRiskBadge" hidden>0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <select class="ctrl-select" id="dateSelect" title="切换历史交易日快照"></select>
+        <button class="btn btn-icon" id="themeToggleBtn" title="切换亮色 / 暗色主题" aria-label="切换主题">◐</button>
+        <button class="btn btn-primary btn-sm" id="adminRefreshBtn" hidden>立即抓取</button>
+        <button class="btn btn-ghost btn-sm" id="adminBtn" title="管理员登录 / 后台设置">
+          <span id="adminBtnLabel">管理</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- OPTIONAL SITE NOTICE -->
+  <div class="site-notice" id="siteNoticeBar" hidden>
+    <div class="container-inner" id="siteNoticeText"></div>
+  </div>
+
+  <main class="container">
+    <!-- ==================== VIEW 1: BONDS TERMINAL ==================== -->
+    <section id="viewBonds" class="view active">
+      <!-- 5-Tile Bento KPI Strip -->
+      <div class="bento-grid">
+        <button class="bento-card" data-quick-filter="all">
+          <div class="bento-top">
+            <span class="bento-label" id="kpiTotalLabel">当前规则入选</span>
+            <span class="bento-dot dot-neutral"></span>
+          </div>
+          <div class="bento-val" id="kpiTotal">--</div>
+          <div class="bento-sub" id="kpiInflowMeta">主力净流入 -- 只</div>
+        </button>
+
+        <button class="bento-card bento-danger" data-quick-filter="high_risk">
+          <div class="bento-top">
+            <span class="bento-label">高风险预警</span>
+            <span class="bento-dot dot-danger"></span>
+          </div>
+          <div class="bento-val" id="kpiHighRisk">--</div>
+          <div class="bento-sub" id="kpiMedRiskMeta">中度关注 -- 只</div>
+        </button>
+
+        <button class="bento-card bento-warn" data-quick-filter="redeem">
+          <div class="bento-top">
+            <span class="bento-label">强赎追踪</span>
+            <span class="bento-dot dot-warn"></span>
+          </div>
+          <div class="bento-val" id="kpiRedeem">--</div>
+          <div class="bento-sub" id="kpiRedeemMeta">已满足 / 已公告 -- 只</div>
+        </button>
+
+        <button class="bento-card bento-indigo" data-quick-filter="adjust">
+          <div class="bento-top">
+            <span class="bento-label">下修博弈</span>
+            <span class="bento-dot dot-indigo"></span>
+          </div>
+          <div class="bento-val" id="kpiAdjust">--</div>
+          <div class="bento-sub" id="kpiAdjustMeta">已满足下修 -- 只</div>
+        </button>
+
+        <button class="bento-card bento-accent" data-quick-filter="annotated">
+          <div class="bento-top">
+            <span class="bento-label">我的本地标注</span>
+            <span class="bento-dot dot-accent"></span>
+          </div>
+          <div class="bento-val" id="kpiAnnotated">0</div>
+          <div class="bento-sub">仅存本机浏览器 · 可导出</div>
+        </button>
+      </div>
+
+      <!-- High-Risk Quick Ticker Strip -->
+      <div class="alert-strip" id="highRiskBanner" hidden>
+        <span class="alert-strip-badge">高危预警</span>
+        <div class="alert-strip-items" id="highRiskBannerItems"></div>
+      </div>
+
+      <!-- Unified Control Deck -->
+      <div class="control-deck">
+        <!-- Row 1: Custom Sorting & Float Caliber -->
+        <div class="deck-row deck-row-top">
+          <div class="deck-group">
+            <span class="deck-label">选债规则</span>
+            <select class="ctrl-select ctrl-rule" id="rulePresetSelect" title="快速切换选债与排序模板"></select>
+            <span class="rule-formula-chip" id="ruleSummaryText">成交量 ↓ · 取前 50 只</span>
+          </div>
+          <div class="deck-group">
+            <select class="ctrl-select" id="floatCaliberSelect" title="切换实际流通余额口径">
+              <option value="major">流通口径：扣大股东持仓</option>
+              <option value="top10">流通口径：扣前十大持有人</option>
+            </select>
+            <button class="btn btn-sm btn-ghost" id="resetRuleBtn" hidden>重置默认</button>
+            <button class="btn btn-sm btn-primary" id="openRuleModalBtn">自定义规则</button>
+          </div>
+        </div>
+
+        <!-- Row 2: Search, Quick Filters & Tools -->
+        <div class="deck-row">
+          <div class="deck-group grow-group">
+            <div class="search-box">
+              <input type="text" id="bondSearch" placeholder="按 / 搜索代码、转债、正股、风险或我的标注..." />
+            </div>
+            <div class="pill-group" id="bondFilterPills">
+              <button class="pill active" data-filter="all">全部</button>
+              <button class="pill" data-filter="high_risk">高风险</button>
+              <button class="pill" data-filter="redeem">强赎计数</button>
+              <button class="pill" data-filter="adjust">下修计数</button>
+              <button class="pill" data-filter="pre_convert">未到转股期</button>
+              <button class="pill" data-filter="inflow">资金净流入</button>
+              <button class="pill" data-filter="neg_premium">负溢价</button>
+              <button class="pill" data-filter="annotated">已标注</button>
+            </div>
+          </div>
+          <div class="deck-group">
+            <button class="btn btn-sm btn-ghost" id="densityBtn" title="切换表格行高密度">紧凑视图</button>
+            <button class="btn btn-sm btn-ghost" id="exportCsvBtn" title="按当前榜单导出 CSV（Excel 可直接打开）">导出表格</button>
+            <button class="btn btn-sm btn-ghost" id="exportNotesBtn" title="导出本地标注与自定义规则 JSON">导出标注</button>
+            <button class="btn btn-sm btn-ghost" id="importNotesBtn" title="导入他人分享的标注与规则 JSON">导入标注</button>
+            <input type="file" id="importNotesInput" accept="application/json,.json" hidden />
+          </div>
+        </div>
+      </div>
+
+      <!-- Precision Data Table -->
+      <div class="table-shell" id="tableShell">
+        <div class="table-scroll">
+          <table class="data-table" id="bondsTable">
+            <thead>
+              <tr>
+                <th class="sortable num sticky-rank" data-sort="rank">#</th>
+                <th class="sticky-name">转债 / 正股</th>
+                <th class="sortable num" data-sort="price">现价 / 涨跌</th>
+                <th class="sortable num" data-sort="volume">成交量 / 换手</th>
+                <th class="sortable num" data-sort="net_inflow_wan">资金净流入(万)</th>
+                <th class="sortable num" data-sort="premium_rt">溢价率 / 双低</th>
+                <th class="sortable" data-sort="days_to_convert">转股日期</th>
+                <th class="sortable" data-sort="redeem_real_days">强赎条件 / 天数</th>
+                <th class="sortable" data-sort="adjust_real_days">下修条件 / 天数</th>
+                <th class="sortable num" data-sort="remaining_scale">剩余规模(亿)</th>
+                <th class="sortable num" data-sort="actual_float_scale">实际流通(亿)</th>
+                <th class="sortable" data-sort="risk_score">潜在风险提示</th>
+                <th class="col-note">我的标注</th>
+              </tr>
+            </thead>
+            <tbody id="bondsTbody">
+              <tr>
+                <td colspan="13" class="empty-cell">正在加载全市场可转债数据...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span id="tableCountInfo">显示 0 条</span>
+          <span class="muted" id="sourceFooterText">
+            服务端统一缓存抓取 · 标注与自定义规则仅存本机浏览器，互不干扰 · 点击任意行展开详情与标注抽屉
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: NEW ANNOUNCEMENTS ==================== -->
+    <section id="viewAnnouncements" class="view">
+      <div class="control-deck">
+        <div class="deck-row">
+          <div class="deck-group grow-group">
+            <div class="search-box">
+              <input type="text" id="annSearch" placeholder="搜索公告标题、转债名称或代码..." />
+            </div>
+            <div class="pill-group" id="annScopePills">
+              <button class="pill active" data-scope="top50">仅看当前榜单相关</button>
+              <button class="pill" data-scope="all">全市场转债公告</button>
+            </div>
+            <div class="pill-group" id="annTagPills">
+              <button class="pill active" data-tag="all">全部类型</button>
+              <button class="pill" data-tag="risk">强赎 / 风险</button>
+              <button class="pill" data-tag="down">下修相关</button>
+              <button class="pill" data-tag="reduce">大股东减持</button>
+            </div>
+          </div>
+          <div class="deck-group">
+            <button class="btn btn-sm btn-primary" id="aiAnalyzeBtn" hidden>AI 解读当前公告</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ann-feed" id="annList">
+        <div class="empty-card">正在加载新发公告...</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== SLIDE-OVER DETAIL & ANNOTATION DRAWER ==================== -->
+  <div class="drawer-backdrop" id="bondDrawer" hidden>
+    <aside class="drawer" role="dialog" aria-modal="true">
+      <div class="drawer-header">
+        <div>
+          <div class="drawer-title-row">
+            <h2 id="drawerTitle">--</h2>
+            <span class="rating-chip" id="drawerRating" hidden></span>
+          </div>
+          <p class="drawer-sub" id="drawerSub">--</p>
+        </div>
+        <button class="icon-close" id="closeDrawerBtn" aria-label="关闭">&times;</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- Clause Bento Summary -->
+        <div class="drawer-clauses" id="drawerClauses"></div>
+
+        <!-- Actual Float Breakdown -->
+        <div class="drawer-card" id="drawerFloatCard"></div>
+
+        <!-- Risk Breakdown -->
+        <div class="drawer-card drawer-risk-card" id="drawerRiskCard" hidden></div>
+
+        <!-- Personal Annotation Form -->
+        <div class="drawer-card">
+          <div class="card-head-row">
+            <h3>我的数据标注（本机私有）</h3>
+            <span class="muted small" id="noteUpdatedAt"></span>
+          </div>
+
+          <label class="checkbox-label" style="margin: 8px 0 10px">
+            <input type="checkbox" id="noteStar" />
+            <span>★ 星标重点跟踪</span>
+          </label>
+
+          <div class="field-group">
+            <label>快捷标签</label>
+            <div class="tag-picker" id="presetTags">
+              <button type="button" class="tag-opt" data-tag="重点观察">重点观察</button>
+              <button type="button" class="tag-opt" data-tag="下修博弈">下修博弈</button>
+              <button type="button" class="tag-opt" data-tag="警惕强赎">警惕强赎</button>
+              <button type="button" class="tag-opt" data-tag="做T标的">做T标的</button>
+              <button type="button" class="tag-opt" data-tag="已建仓">已建仓</button>
+              <button type="button" class="tag-opt" data-tag="回避">回避</button>
+            </div>
+            <input type="text" id="noteCustomTags" placeholder="自定义标签（逗号分隔）" />
+          </div>
+
+          <div class="field-group" style="margin-top: 10px">
+            <label>复盘笔记</label>
+            <textarea id="noteText" rows="3" placeholder="记录逻辑、强赎/下修博弈节点、大股东减持跟踪..."></textarea>
+          </div>
+
+          <div class="field-group" style="margin-top: 10px">
+            <label>实际流通余额手动覆盖（可选，单位：亿元）</label>
+            <div class="inline-row">
+              <input type="number" step="0.01" min="0" id="noteCustomFloat" placeholder="留空使用官方自动扣减值" />
+              <span class="muted small" id="noteFloatHint"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        <button class="btn btn-ghost btn-danger-text" id="clearNoteBtn">清空标注</button>
+        <div class="btn-pair">
+          <button class="btn btn-ghost" id="cancelNoteBtn">取消</button>
+          <button class="btn btn-primary" id="saveNoteBtn">保存标注</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== CUSTOM RULE BUILDER MODAL ==================== -->
+  <div class="modal-backdrop" id="ruleModal" hidden>
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <div>
+          <h2>自定义排序与选债规则</h2>
+          <p class="modal-sub">支持全部 15 个核心指标（含转股日期与满足下修天数），全市场实时重排。</p>
+        </div>
+        <button class="icon-close" id="closeRuleModal" aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="rule-section">
+          <div class="rule-section-head">
+            <h3>1. 排序模式与选取数量</h3>
+          </div>
+          <div class="rule-top-controls">
+            <div class="seg-control" id="ruleModeToggle">
+              <button type="button" class="seg-btn active" data-mode="multi">多级指标排序</button>
+              <button type="button" class="seg-btn" data-mode="weighted">加权综合打分</button>
+            </div>
+            <div class="limit-control">
+              <span class="muted small">取前</span>
+              <div class="limit-chips" id="ruleLimitChips">
+                <button type="button" class="chip-btn" data-limit="20">20</button>
+                <button type="button" class="chip-btn" data-limit="30">30</button>
+                <button type="button" class="chip-btn active" data-limit="50">50</button>
+                <button type="button" class="chip-btn" data-limit="100">100</button>
+                <button type="button" class="chip-btn" data-limit="0">全部</button>
+              </div>
+              <input type="number" id="ruleLimitInput" min="0" max="500" class="input-mini" />
+              <span class="muted small">只</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-section-head">
+            <h3 id="ruleCriteriaTitle">2. 多级排序优先级</h3>
+            <button type="button" class="btn btn-sm btn-ghost" id="addSortItemBtn">+ 添加指标</button>
+          </div>
+          <p class="muted small" id="ruleCriteriaHint"></p>
+          <div class="rule-rows" id="ruleSortRows"></div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-section-head">
+            <h3>3. 前置筛选条件（可选，同时满足）</h3>
+            <button type="button" class="btn btn-sm btn-ghost" id="addFilterItemBtn">+ 添加阈值</button>
+          </div>
+          <div class="quick-excludes">
+            <label class="checkbox-label"><input type="checkbox" id="ruleExcludeRedeemed" /><span>排除已公告强赎</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="ruleExcludeHighRisk" /><span>排除高风险</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="ruleExcludeST" /><span>排除正股 ST</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="ruleExcludeAdjustCooling" /><span>排除暂不下修冷却期</span></label>
+          </div>
+          <div class="rule-rows" id="ruleFilterRows"></div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-section-head">
+            <h3>4. 保存为我的常用方案</h3>
+          </div>
+          <div class="save-preset-row">
+            <input type="text" id="ruleSaveName" placeholder="例如：高下修天数+低流通博弈榜" />
+            <button type="button" class="btn btn-sm btn-ghost" id="saveCustomRuleBtn">保存方案</button>
+          </div>
+          <div class="saved-rules-list" id="savedRulesList"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="modalResetRuleBtn">恢复默认</button>
+        <div class="btn-pair">
+          <button class="btn btn-ghost" id="cancelRuleBtn">取消</button>
+          <button class="btn btn-primary" id="applyRuleBtn">立即应用规则</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN LOGIN / CONFIG MODAL ==================== -->
+  <div class="modal-backdrop" id="adminModal" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="adminModalTitle">管理员后台</h2>
+          <p class="modal-sub">普通访客免登录即可使用全部查债、自定义排序与本地标注功能；后台密钥仅限管理员操作。</p>
+        </div>
+        <button class="icon-close" id="closeAdminModal" aria-label="关闭">&times;</button>
+      </div>
+
+      <!-- Login Form -->
+      <div class="modal-body" id="adminLoginPane">
+        <div class="field-group">
+          <label>管理员密码</label>
+          <input type="password" id="adminPwdInput" placeholder="输入服务器启动时生成的管理员密码" autocomplete="current-password" />
+        </div>
+        <p class="muted small">密码采用 PBKDF2-SHA256 加盐哈希验证，连续输错 5 次将自动锁定 10 分钟。</p>
+        <div class="modal-footer" style="padding: 12px 0 0; border-top: none">
+          <span class="muted small" id="adminLoginErr"></span>
+          <button class="btn btn-primary" id="adminLoginSubmit">安全登录</button>
+        </div>
+      </div>
+
+      <!-- Authenticated Admin Config Form -->
+      <div class="modal-body" id="adminConfigPane" hidden>
+        <div class="rule-section">
+          <h3>1. 站点展示与定时抓取</h3>
+          <div class="field-grid-2">
+            <div class="field-group">
+              <label>站点标题</label>
+              <input type="text" id="cfgSiteTitle" placeholder="可转债每日雷达" />
+            </div>
+            <div class="field-group">
+              <label>工作日定时抓取（24小时制）</label>
+              <input type="text" id="cfgScheduleTimes" placeholder="15:35,20:30" />
+            </div>
+          </div>
+          <div class="field-group">
+            <label>顶部公告栏提示（留空则隐藏）</label>
+            <input type="text" id="cfgSiteNotice" placeholder="例如：每日收盘后 15:35 自动刷新全市场数据" />
+          </div>
+          <label class="checkbox-label">
+            <input type="checkbox" id="cfgAutoSchedule" />
+            <span>启用工作日自动定时抓取</span>
+          </label>
+        </div>
+
+        <div class="rule-section">
+          <h3>2. LLM API（可选 · 服务端代理 AI 公告解读）</h3>
+          <div class="preset-row">
+            <span class="muted small">预设：</span>
+            <button type="button" class="link-btn" data-llm-preset="deepseek">DeepSeek</button>
+            <button type="button" class="link-btn" data-llm-preset="qwen">通义千问</button>
+            <button type="button" class="link-btn" data-llm-preset="openai">OpenAI</button>
+          </div>
+          <div class="field-group">
+            <label>API Base URL</label>
+            <input type="text" id="cfgLlmBase" placeholder="https://api.deepseek.com/v1" />
+          </div>
+          <div class="field-grid-2">
+            <div class="field-group">
+              <label>模型名称</label>
+              <input type="text" id="cfgLlmModel" placeholder="deepseek-chat" />
+            </div>
+            <div class="field-group">
+              <label>API Key（仅存服务端）</label>
+              <input type="password" id="cfgLlmKey" placeholder="sk-..." autocomplete="off" />
+            </div>
+          </div>
+        </div>
+
+        <div class="rule-section">
+          <h3>3. 集思录 Cookie（可选）与修改管理员密码</h3>
+          <div class="field-group">
+            <label>集思录 Cookie（留空使用公开接口）</label>
+            <input type="password" id="cfgJisiluCookie" placeholder="可选" autocomplete="off" />
+          </div>
+          <div class="field-group">
+            <label>修改管理员密码（留空则不改，至少 8 位）</label>
+            <input type="password" id="cfgNewAdminPwd" placeholder="输入新密码（可选）" autocomplete="new-password" />
+          </div>
+        </div>
+
+        <div class="modal-footer" style="padding: 12px 0 0; border-top: none">
+          <button class="btn btn-ghost btn-danger-text" id="adminLogoutBtn">退出管理登录</button>
+          <div class="btn-pair">
+            <button class="btn btn-ghost" id="cancelAdminBtn">取消</button>
+            <button class="btn btn-primary" id="saveAdminCfgBtn">保存后台配置</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
